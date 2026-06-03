@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Special Delivery For You 💖</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Elegant handwriting and cute rounded text -->
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Quicksand:wght@400;600;700&family=Sacramento&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tone.js for adorable sound effects & melody -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #ffe5ec 0%, #ffc2d1 50%, #f9bec7 100%);
+            overflow-x: hidden;
+        }
+        .handwritten {
+            font-family: 'Caveat', cursive;
+        }
+        .fancy-title {
+            font-family: 'Sacramento', cursive;
+        }
+        /* Heart Float Animation */
+        @keyframes float {
+            0% { transform: translateY(100vh) scale(0) rotate(0deg); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-10vh) scale(1) rotate(360deg); opacity: 0; }
+        }
+        .heart-particle {
+            position: absolute;
+            pointer-events: none;
+            animation: float 8s linear infinite;
+        }
+        /* Custom envelope 3D fold styles */
+        .envelope-wrapper {
+            perspective: 1000px;
+        }
+        .envelope {
+            position: relative;
+            background: #ff85a1;
+            transition: transform 0.8s ease;
+            transform-style: preserve-3d;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+        .envelope.open {
+            transform: rotateX(15deg) translateY(150px) scale(0.9);
+        }
+        .flap {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            border-left: 175px solid transparent;
+            border-right: 175px solid transparent;
+            border-top: 130px solid #ff6384;
+            transform-origin: top;
+            transition: transform 0.6s ease 0.4s, z-index 0.2s ease 0.4s;
+            z-index: 4;
+        }
+        @media(max-width: 400px) {
+            .flap {
+                border-left: 145px solid transparent;
+                border-right: 145px solid transparent;
+                border-top: 110px solid #ff6384;
+            }
+        }
+        .envelope.open .flap {
+            transform: rotateX(180deg);
+            z-index: 1;
+        }
+        .pocket {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            background: #ff85a1;
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
+            z-index: 3;
+        }
+        .pocket::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            border-left: 175px solid #ff7096;
+            border-right: 175px solid transparent;
+            border-bottom: 120px solid #ff7096;
+            border-bottom-left-radius: 12px;
+        }
+        .pocket::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-right: 175px solid #ff7096;
+            border-left: 175px solid transparent;
+            border-bottom: 120px solid #ff7096;
+            border-bottom-right-radius: 12px;
+        }
+        @media(max-width: 400px) {
+            .pocket::before { border-left-width: 145px; border-bottom-width: 100px; }
+            .pocket::after { border-right-width: 145px; border-bottom-width: 100px; }
+            .pocket { height: 100px; }
+        }
+        .letter-preview {
+            position: absolute;
+            bottom: 10px;
+            left: 15px;
+            right: 15px;
+            height: 140px;
+            background: #fff0f3;
+            z-index: 2;
+            transition: transform 0.8s ease 0.6s, opacity 0.5s ease 0.6s;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.05);
+        }
+        .envelope.open .letter-preview {
+            transform: translateY(-160px);
+            opacity: 0.9;
+        }
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ff7096;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 relative overflow-y-auto selection:bg-pink-300 selection:text-pink-900">
+
+    <canvas id="canvas-particles" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Floating Sound Controller -->
+    <div class="fixed top-4 right-4 z-50 flex items-center gap-2">
+        <button id="music-toggle" class="bg-white/80 backdrop-blur-md text-pink-500 hover:text-pink-600 p-3 rounded-full shadow-lg transition transform hover:scale-110 active:scale-95 flex items-center justify-center border border-pink-100">
+            <i class="fa-solid fa-music text-lg animate-bounce"></i>
+        </button>
+        <span id="music-tooltip" class="bg-pink-600 text-white text-xs px-2.5 py-1 rounded-full shadow-md hidden animate-pulse">Music is playing! 🎵</span>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <main class="w-full max-w-4xl flex-grow flex flex-col justify-center items-center z-10 relative py-8">
+        
+        <div id="envelope-screen" class="flex flex-col items-center justify-center space-y-8 w-full transition duration-1000 transform scale-100">
+            <div class="text-center space-y-3 px-4">
+                <h1 class="fancy-title text-5xl md:text-7xl text-pink-600 font-extrabold drop-shadow">Hey Pretty Girl, Cutie Pie, My Love... </h1>
+                <p class="text-pink-700 text-sm md:text-lg font-medium tracking-wide">I have a secret digital delivery with your name on it. Tap to open! ✨</p>
+            </div>
+
+            <!-- Envelope 3D Element -->
+            <div class="envelope-wrapper w-[350px] h-[220px] xs:w-[350px] xs:h-[220px] md:w-[350px] cursor-pointer relative" onclick="openEnvelope()">
+                <div class="envelope w-full h-full rounded-xl">
+                    <!-- Flap -->
+                    <div class="flap"></div>
+                    <!-- Inside letter peek -->
+                    <div class="letter-preview rounded-t-lg p-4 flex flex-col justify-between">
+                        <div class="border-b border-pink-200 pb-1">
+                            <h3 class="handwritten text-xl text-pink-600">To My Favourite Human...</h3>
+                        </div>
+                        <p class="text-[10px] text-pink-400 italic">I wrote down some things I’ve been meaning to say. I hope this makes you smile today.</p>
+                        <div class="text-right">
+                            <span class="text-xs text-pink-500 font-bold">Open me! 💖</span>
+                        </div>
+                    </div>
+                    <!-- Pocket / Base -->
+                    <div class="pocket"></div>
+                    <!-- Heart Seal -->
+                    <div id="envelope-seal" class="absolute top-[40%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 bg-white p-3.5 rounded-full shadow-xl border-2 border-pink-400 transition hover:scale-110 active:scale-90 flex items-center justify-center">
+                        <i class="fa-solid fa-heart text-pink-500 text-3xl animate-pulse"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <p class="text-xs text-pink-500 italic animate-bounce"><i class="fa-solid fa-arrow-up mr-1"></i> Press the heart to reveal my secrets</p>
+            </div>
+        </div>
+
+        <div id="letter-screen" class="hidden opacity-0 flex-col items-center space-y-6 w-full max-w-3xl transition-opacity duration-1000">
+            
+            <!-- Cute Navigation / Tabs -->
+            <div class="flex flex-wrap gap-2 justify-center bg-white/60 backdrop-blur-md p-1.5 rounded-2xl shadow-md border border-pink-100 w-11/12 md:w-auto">
+                <button onclick="switchTab('letter')" class="tab-btn px-4 py-2 rounded-xl text-xs md:text-sm font-semibold transition bg-pink-500 text-white shadow-sm flex items-center gap-1.5" data-tab="letter">
+                    <i class="fa-solid fa-envelope-open-text"></i> My Letter
+                </button>
+                <button onclick="switchTab('reasons')" class="tab-btn px-4 py-2 rounded-xl text-xs md:text-sm font-semibold transition text-pink-600 hover:bg-pink-100/50 flex items-center gap-1.5" data-tab="reasons">
+                    <i class="fa-solid fa-star"></i> Why I Love You
+                </button>
+                <button onclick="switchTab('coupons')" class="tab-btn px-4 py-2 rounded-xl text-xs md:text-sm font-semibold transition text-pink-600 hover:bg-pink-100/50 flex items-center gap-1.5" data-tab="coupons">
+                    <i class="fa-solid fa-ticket"></i> Love Coupons
+                </button>
+                <button onclick="switchTab('proposal')" class="tab-btn px-4 py-2 rounded-xl text-xs md:text-sm font-semibold transition text-pink-600 hover:bg-pink-100/50 flex items-center gap-1.5" data-tab="proposal">
+                    <i class="fa-solid fa-circle-question"></i> Will You?
+                </button>
+            </div>
+
+            <!-- TAB CONTAINER -->
+            <div class="w-full px-4 md:px-0 relative">
+                
+                <!-- TAB 1: THE MAIN LETTER -->
+                <div id="tab-letter" class="tab-content block transition duration-500">
+                    <div class="bg-[#fffdfa] rounded-3xl p-6 md:p-10 shadow-2xl border-4 border-[#ffb3c6] relative overflow-hidden">
+                        <!-- Red ribbon bookmark look -->
+                        <div class="absolute top-0 right-8 w-8 h-12 bg-pink-500 shadow-md flex items-end justify-center pb-2 rounded-b-md">
+                            <i class="fa-solid fa-heart text-white text-xs"></i>
+                        </div>
+                        
+                        <!-- Notebook lined paper aesthetic decoration -->
+                        <div class="border-l-2 border-red-300 pl-4 md:pl-8 space-y-6 text-pink-900">
+                            <h2 class="handwritten text-4xl md:text-5xl text-pink-600 leading-snug">My Dearest Love,</h2>
+                            
+                            <div class="space-y-4 text-base md:text-xl leading-relaxed handwritten">
+                                <p>
+                                    As I sat down to write this, my heart immediately started beating a little faster, filled with thoughts of you. It's funny how a single person can change the color of your entire world, but that is exactly what you did for me. You turned my ordinary moments into beautiful chapters, and my quietest days into melodies.
+                                </p>
+                                <p>
+                                    I love the way your eyes light up when you're happy, how your laugh instantly makes me forget all my worries, and how safe I feel just being near you. You are my safe harbor, my biggest cheerleader, and my absolute favorite dream come true. 
+                                </p>
+                                <p>
+                                    Whether we are sharing adventures or doing absolutely nothing together, every second with you is a treasure I hold close to my heart. No matter where life takes us, I promise to hold your hand, make you laugh when you're sad, and love you a little more every single day.
+                                </p>
+                                <p>
+                                    Thank you for being you. Thank you for loving me. You are my forever and always.
+                                </p>
+                            </div>
+
+                            <div class="pt-6 border-t border-pink-100">
+                                <p class="text-sm font-bold text-pink-500 uppercase tracking-wider">With all my love and devotion,</p>
+                                <h3 class="handwritten text-3xl md:text-4xl text-pink-600 mt-2">Your Favorite Person 💖</h3>
+                            </div>
+                        </div>
+
+                        <!-- Sparkly sticker decoration -->
+                        <div class="absolute bottom-4 right-4 animate-pulse transform rotate-12">
+                            <div class="bg-pink-100 border-2 border-dashed border-pink-400 p-2 rounded-lg text-xs font-bold text-pink-600 flex items-center gap-1 shadow-md">
+                                <i class="fa-solid fa-award"></i> Best Partner Award
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Love Scale Slider widget -->
+                    <div class="mt-6 bg-white/70 backdrop-blur-md p-6 rounded-2xl shadow-lg border border-pink-100 flex flex-col items-center">
+                        <h4 class="text-pink-700 font-bold mb-3 flex items-center gap-1.5 text-sm md:text-base">
+                            <i class="fa-solid fa-gauge-high text-pink-500"></i> Drag to measure my love for you:
+                        </h4>
+                        <input id="love-slider" type="range" min="1" max="5" value="3" class="w-full accent-pink-500 h-2 bg-pink-100 rounded-lg cursor-pointer transition">
+                        <div class="flex justify-between w-full mt-2 text-xs text-pink-500 font-semibold px-1">
+                            <span>To the block</span>
+                            <span>To the moon</span>
+                            <span>The stars</span>
+                            <span>The galaxy</span>
+                            <span>Across the Universe! 🌌</span>
+                        </div>
+                        <div id="love-message" class="mt-4 text-pink-600 font-bold text-center handwritten text-2xl transition duration-300">
+                            Loading calculations...
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-reasons" class="tab-content hidden transition duration-500">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Reason Card 1 -->
+                        <div class="bg-white p-4 pb-8 rounded-lg shadow-xl transform hover:-rotate-2 hover:scale-105 transition duration-300 border border-gray-100">
+                            <div class="bg-pink-50 rounded-md h-48 flex items-center justify-center relative overflow-hidden group">
+                                <i class="fa-solid fa-wand-magic-sparkles text-6xl text-pink-400 group-hover:scale-110 transition"></i>
+                                <span class="absolute top-2 right-2 bg-pink-400 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Reason 01</span>
+                            </div>
+                            <div class="mt-4 text-center">
+                                <h3 class="handwritten text-2xl text-pink-700 font-bold">Your Magical Energy</h3>
+                                <p class="text-pink-600 text-sm mt-1">You can brighten up any room, any mood, and any bad day just by walking in.</p>
+                            </div>
+                        </div>
+
+                        <!-- Reason Card 2 -->
+                        <div class="bg-white p-4 pb-8 rounded-lg shadow-xl transform hover:rotate-2 hover:scale-105 transition duration-300 border border-gray-100">
+                            <div class="bg-pink-50 rounded-md h-48 flex items-center justify-center relative overflow-hidden group">
+                                <i class="fa-solid fa-face-laugh-beam text-6xl text-pink-400 group-hover:scale-110 transition"></i>
+                                <span class="absolute top-2 right-2 bg-pink-400 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Reason 02</span>
+                            </div>
+                            <div class="mt-4 text-center">
+                                <h3 class="handwritten text-2xl text-pink-700 font-bold">Your Adorable Smile</h3>
+                                <p class="text-pink-600 text-sm mt-1">The sweet crinkle by your eyes when you laugh makes my heart do crazy flips.</p>
+                            </div>
+                        </div>
+
+                        <!-- Reason Card 3 -->
+                        <div class="bg-white p-4 pb-8 rounded-lg shadow-xl transform hover:-rotate-1 hover:scale-105 transition duration-300 border border-gray-100">
+                            <div class="bg-pink-50 rounded-md h-48 flex items-center justify-center relative overflow-hidden group">
+                                <i class="fa-solid fa-mug-hot text-6xl text-pink-400 group-hover:scale-110 transition"></i>
+                                <span class="absolute top-2 right-2 bg-pink-400 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Reason 03</span>
+                            </div>
+                            <div class="mt-4 text-center">
+                                <h3 class="handwritten text-2xl text-pink-700 font-bold">How Safe You Feel</h3>
+                                <p class="text-pink-600 text-sm mt-1">Holding your hand feels like coming home. Everything makes sense when you're near.</p>
+                            </div>
+                        </div>
+
+                        <!-- Reason Card 4 -->
+                        <div class="bg-white p-4 pb-8 rounded-lg shadow-xl transform hover:rotate-3 hover:scale-105 transition duration-300 border border-gray-100">
+                            <div class="bg-pink-50 rounded-md h-48 flex items-center justify-center relative overflow-hidden group">
+                                <i class="fa-solid fa-brain text-6xl text-pink-400 group-hover:scale-110 transition"></i>
+                                <span class="absolute top-2 right-2 bg-pink-400 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Reason 04</span>
+                            </div>
+                            <div class="mt-4 text-center">
+                                <h3 class="handwritten text-2xl text-pink-700 font-bold">Your Kind & Caring Mind</h3>
+                                <p class="text-pink-600 text-sm mt-1">The infinite kindness you share with everyone. You're beautiful inside and out.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-coupons" class="tab-content hidden transition duration-500">
+                    <div class="text-center mb-6">
+                        <h3 class="fancy-title text-4xl text-pink-600 font-bold">Your Redeemable Love Coupons 🎟️</h3>
+                        <p class="text-pink-700 text-xs md:text-sm">Click to redeem one of these coupons. I'll automatically verify and approve!</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                        <!-- Coupon 1 -->
+                        <div class="bg-white rounded-2xl shadow-md border-2 border-dashed border-pink-300 overflow-hidden relative transition transform hover:scale-102 flex flex-col justify-between">
+                            <div class="p-4 bg-pink-50 text-center border-b border-dashed border-pink-200">
+                                <span class="text-[10px] uppercase font-bold text-pink-500 tracking-wider">Coupon ID: hug-999</span>
+                                <h4 class="text-lg font-bold text-pink-700 mt-1">1x Super Warm Hug</h4>
+                            </div>
+                            <div class="p-4 text-center text-xs text-pink-600 flex-grow">
+                                <p>To be redeemed immediately at next sight. Infinite hold duration allowed.</p>
+                            </div>
+                            <div class="p-3 bg-pink-100/50 flex justify-center">
+                                <button onclick="redeemCoupon('Super Warm Hug')" class="coupon-btn bg-pink-500 hover:bg-pink-600 text-white font-bold text-xs py-1.5 px-4 rounded-full shadow-sm transition transform active:scale-95">
+                                    Redeem Now
+                                </button>
+                            </div>
+                            <!-- Cutout circles to simulate a real ticket -->
+                            <div class="absolute top-1/2 -translate-y-1/2 -left-3 w-6 h-6 bg-[#ffc2d1] rounded-full border-r-2 border-pink-200"></div>
+                            <div class="absolute top-1/2 -translate-y-1/2 -right-3 w-6 h-6 bg-[#ffc2d1] rounded-full border-l-2 border-pink-200"></div>
+                        </div>
+
+                        <!-- Coupon 2 -->
+                        <div class="bg-white rounded-2xl shadow-md border-2 border-dashed border-pink-300 overflow-hidden relative transition transform hover:scale-102 flex flex-col justify-between">
+                            <div class="p-4 bg-pink-50 text-center border-b border-dashed border-pink-200">
+                                <span class="text-[10px] uppercase font-bold text-pink-500 tracking-wider">Coupon ID: pizza-101</span>
+                                <h4 class="text-lg font-bold text-pink-700 mt-1">1x Cozy Movie & Pizza Night</h4>
+                            </div>
+                            <div class="p-4 text-center text-xs text-pink-600 flex-grow">
+                                <p>Valid for selection of any cheesy movie plus your favorite extra toppings.</p>
+                            </div>
+                            <div class="p-3 bg-pink-100/50 flex justify-center">
+                                <button onclick="redeemCoupon('Cozy Movie & Pizza Night')" class="coupon-btn bg-pink-500 hover:bg-pink-600 text-white font-bold text-xs py-1.5 px-4 rounded-full shadow-sm transition transform active:scale-95">
+                                    Redeem Now
+                                </button>
+                            </div>
+                            <!-- Cutout circles to simulate a real ticket -->
+                            <div class="absolute top-1/2 -translate-y-1/2 -left-3 w-6 h-6 bg-[#ffc2d1] rounded-full border-r-2 border-pink-200"></div>
+                            <div class="absolute top-1/2 -translate-y-1/2 -right-3 w-6 h-6 bg-[#ffc2d1] rounded-full border-l-2 border-pink-200"></div>
+                        </div>
+
+                        <!-- Coupon 3 -->
+                        <div class="bg-white rounded-2xl shadow-md border-2 border-dashed border-pink-300 overflow-hidden relative transition transform hover:scale-102 flex flex-col justify-between">
+                            <div class="p-4 bg-pink-50 text-center border-b border-dashed border-pink-200">
+                                <span class="text-[10px] uppercase font-bold text-pink-500 tracking-wider">Coupon ID: chore-007</span>
+                                <h4 class="text-lg font-bold text-pink-700 mt-1">1x Skip Any Argument</h4>
+                            </div>
+                            <div class="p-4 text-center text-xs text-pink-600 flex-grow">
+                                <p>Instantly win any minor playful disagreement without logic or debate!</p>
+                            </div>
+                            <div class="p-3 bg-pink-100/50 flex justify-center">
+                                <button onclick="redeemCoupon('Skip Any Argument')" class="coupon-btn bg-pink-500 hover:bg-pink-600 text-white font-bold text-xs py-1.5 px-4 rounded-full shadow-sm transition transform active:scale-95">
+                                    Redeem Now
+                                </button>
+                            </div>
+                            <!-- Cutout circles to simulate a real ticket -->
+                            <div class="absolute top-1/2 -translate-y-1/2 -left-3 w-6 h-6 bg-[#ffc2d1] rounded-full border-r-2 border-pink-200"></div>
+                            <div class="absolute top-1/2 -translate-y-1/2 -right-3 w-6 h-6 bg-[#ffc2d1] rounded-full border-l-2 border-pink-200"></div>
+                        </div>
+                    </div>
+
+                    <!-- Custom Coupon Claim Log -->
+                    <div id="coupon-alert" class="hidden mt-6 bg-pink-50 border border-pink-200 p-4 rounded-xl shadow-inner text-center text-pink-800 transition transform animate-fade-in-down">
+                        <i class="fa-solid fa-gift text-2xl text-pink-500 animate-bounce mb-1"></i>
+                        <p class="font-bold text-sm">Coupon successfully redeemed!</p>
+                        <p id="coupon-alert-text" class="text-xs text-pink-600 mt-0.5">Please claim your prize at your earliest convenience.</p>
+                    </div>
+                </div>
+
+                <div id="tab-proposal" class="tab-content hidden transition duration-500">
+                    <div class="bg-white/80 backdrop-blur-md rounded-3xl p-6 md:p-10 shadow-2xl border-4 border-dashed border-pink-300 relative text-center flex flex-col items-center justify-center min-h-[400px]">
+                        
+                        <!-- Initial Proposal UI -->
+                        <div id="proposal-ui" class="space-y-6 flex flex-col items-center">
+                            <div class="animate-bounce">
+                                <i class="fa-solid fa-face-kiss-wink-heart text-7xl text-pink-500"></i>
+                            </div>
+                            
+                            <h2 class="handwritten text-4xl md:text-5xl text-pink-600 font-bold leading-tight">
+                                Will you be my official favorite person forever and ever?
+                            </h2>
+                            <p class="text-pink-700 text-sm md:text-base">Take your time, choose wisely... but remember, my love holds the keyboard! 😉</p>
+
+                            <!-- Option Buttons -->
+                            <div class="flex flex-col sm:flex-row items-center justify-center gap-6 mt-4 w-full relative min-h-[100px]" id="proposal-button-area">
+                                <button onclick="acceptProposal()" class="bg-emerald-400 hover:bg-emerald-500 text-white font-extrabold text-xl px-10 py-4 rounded-full shadow-lg transform hover:scale-110 active:scale-95 transition flex items-center gap-2 z-10 cursor-pointer">
+                                    <i class="fa-solid fa-heart-circle-check"></i> YES, ABSOLUTELY!
+                                </button>
+                                
+                                <button id="runaway-btn" class="bg-rose-400 hover:bg-rose-500 text-white font-semibold text-base px-6 py-2.5 rounded-full shadow-md transition duration-200 flex items-center gap-1.5 cursor-pointer z-10 sm:relative">
+                                    No way 😜
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Post-Acceptance Celebration Screen -->
+                        <div id="celebration-ui" class="hidden space-y-6 animate-fade-in">
+                            <div class="flex justify-center gap-3">
+                                <i class="fa-solid fa-star text-yellow-400 text-3xl animate-spin"></i>
+                                <i class="fa-solid fa-heart text-pink-500 text-5xl animate-bounce"></i>
+                                <i class="fa-solid fa-star text-yellow-400 text-3xl animate-spin"></i>
+                            </div>
+                            
+                            <h2 class="fancy-title text-5xl md:text-7xl text-pink-600 font-extrabold">YAAAY! 🎉</h2>
+                            <h3 class="handwritten text-3xl md:text-4xl text-pink-700">You said YES! You made me the happiest person!</h3>
+                            
+                            <p class="text-pink-600 max-w-md mx-auto text-sm md:text-base">
+                                Prepare for infinite cuddles, delicious snack sharing, random surprises, and my unconditional support forever. I love you to pieces! ❤️
+                            </p>
+                            
+                            <div class="bg-pink-100/50 p-4 rounded-2xl border border-pink-200 inline-flex items-center gap-3 shadow-inner">
+                                <span class="text-xs font-semibold text-pink-700">Ticket to a lifetime together:</span>
+                                <span class="bg-pink-500 text-white font-bold text-xs px-2.5 py-1 rounded-full uppercase">CLAIMED</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="w-full text-center py-4 z-10">
+        <p class="text-[11px] md:text-xs text-pink-600 font-semibold tracking-wider flex items-center justify-center gap-1">
+            Made with <i class="fa-solid fa-heart text-red-500 animate-pulse"></i> exclusively for my favorite sweetheart.
+        </p>
+    </footer>
+
+    <script>
+        // Track visual states & sounds
+        let isMusicPlaying = false;
+        let musicSynth = null;
+        let backgroundMelodySeq = null;
+
+        // Custom Love messages logic based on love slider
+        const loveMessages = {
+            1: "That is practically around the block! I know you actually love me more! 😤",
+            2: "To the Moon! That's about 238,855 miles of solid love! 🌙",
+            3: "To the Stars! Shiniest warmth floating out there for you! ✨",
+            4: "To the Edge of our Galaxy! Billions of systems, yet you are the center of mine. 🌌",
+            5: "Across the entire Infinite Multiverse! Undefined, limitless, eternal cosmic bonding. ❤️🚀"
+        };
+
+        // Initialize Audio & Synthesizers using Tone.js
+        function setupAudio() {
+            if (musicSynth) return;
+
+            // Simple sweet acoustic pluck sound generator
+            musicSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'sine' },
+                envelope: {
+                    attack: 0.1,
+                    decay: 0.2,
+                    sustain: 0.8,
+                    release: 1.5
+                }
+            }).toDestination();
+            musicSynth.volume.value = -12; // Lower comfortable volume
+
+            // Lovely infinite relaxing background lofi melody
+            const romanticMelodyNotes = [
+                ['C4', 'E4', 'G4'], ['E4', 'G4', 'B4'], ['F4', 'A4', 'C5'], ['G4', 'B4', 'D5'],
+                ['A4', 'C5', 'E5'], ['F4', 'A4', 'C5'], ['D4', 'F4', 'A4'], ['G4', 'B4', 'D5']
+            ];
+
+            let index = 0;
+            backgroundMelodySeq = new Tone.Loop(time => {
+                const chord = romanticMelodyNotes[index % romanticMelodyNotes.length];
+                musicSynth.triggerAttackRelease(chord, '2n', time);
+                index++;
+            }, '1n');
+        }
+
+        // Toggle sound playback
+        document.getElementById('music-toggle').addEventListener('click', async () => {
+            await Tone.start();
+            setupAudio();
+
+            const button = document.getElementById('music-toggle');
+            const tooltip = document.getElementById('music-tooltip');
+
+            if (!isMusicPlaying) {
+                backgroundMelodySeq.start(0);
+                Tone.Transport.start();
+                button.innerHTML = `<i class="fa-solid fa-volume-high text-lg animate-pulse"></i>`;
+                button.classList.add('bg-pink-100');
+                tooltip.classList.remove('hidden');
+                setTimeout(() => tooltip.classList.add('hidden'), 2500);
+                isMusicPlaying = true;
+                playSweetChime();
+            } else {
+                backgroundMelodySeq.stop();
+                Tone.Transport.stop();
+                button.innerHTML = `<i class="fa-solid fa-volume-xmark text-lg"></i>`;
+                button.classList.remove('bg-pink-100');
+                isMusicPlaying = false;
+            }
+        });
+
+        // Little sound effects for actions
+        function playSweetChime() {
+            if (!musicSynth) return;
+            const now = Tone.now();
+            musicSynth.triggerAttackRelease('C5', '8n', now);
+            musicSynth.triggerAttackRelease('E5', '8n', now + 0.15);
+            musicSynth.triggerAttackRelease('G5', '8n', now + 0.3);
+            musicSynth.triggerAttackRelease('C6', '4n', now + 0.45);
+        }
+
+        // Action blip
+        function playBlip() {
+            if (!musicSynth) return;
+            musicSynth.triggerAttackRelease('E5', '16n');
+        }
+
+        const canvas = document.getElementById('canvas-particles');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class FloatingHeart {
+            constructor() {
+                this.reset();
+                this.y = Math.random() * canvas.height;
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + 20;
+                this.size = Math.random() * 15 + 10;
+                this.speed = Math.random() * 1.5 + 0.5;
+                this.opacity = Math.random() * 0.5 + 0.2;
+                this.swing = Math.random() * 2 + 1;
+                this.swingSpeed = Math.random() * 0.02 + 0.01;
+                this.angle = Math.random() * Math.PI;
+            }
+            update() {
+                this.y -= this.speed;
+                this.angle += this.swingSpeed;
+                this.x += Math.sin(this.angle) * 0.5;
+                if (this.y < -20) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = '#ff85a1';
+                ctx.beginPath();
+                // Draw heart shape
+                const topY = this.y - this.size / 2;
+                ctx.moveTo(this.x, this.y);
+                ctx.bezierCurveTo(this.x - this.size / 2, this.y - this.size / 2, this.x - this.size, topY, this.x, this.y - this.size);
+                ctx.bezierCurveTo(this.x + this.size, topY, this.x + this.size / 2, this.y - this.size / 2, this.x, this.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Pre-populate particles
+        for (let i = 0; i < 25; i++) {
+            particles.push(new FloatingHeart());
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+        function openEnvelope() {
+            playSweetChime();
+            const envelope = document.querySelector('.envelope');
+            const seal = document.getElementById('envelope-seal');
+            
+            // Pop out seal decoration
+            seal.style.transform = 'translate(-50%, -50%) scale(0)';
+            seal.style.opacity = '0';
+            
+            // Initiate open transition
+            envelope.classList.add('open');
+            
+            // Slide screen Transition smoothly
+            setTimeout(() => {
+                const screen1 = document.getElementById('envelope-screen');
+                const screen2 = document.getElementById('letter-screen');
+                
+                screen1.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    screen1.style.display = 'none';
+                    screen2.style.display = 'flex';
+                    setTimeout(() => {
+                        screen2.classList.add('opacity-100');
+                    }, 50);
+                }, 800);
+            }, 1800);
+        }
+
+        // Simple tab navigation system
+        function switchTab(tabId) {
+            playBlip();
+            
+            // Update button styles
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.getAttribute('data-tab') === tabId) {
+                    btn.className = "tab-btn px-4 py-2 rounded-xl text-xs md:text-sm font-semibold transition bg-pink-500 text-white shadow-sm flex items-center gap-1.5";
+                } else {
+                    btn.className = "tab-btn px-4 py-2 rounded-xl text-xs md:text-sm font-semibold transition text-pink-600 hover:bg-pink-100/50 flex items-center gap-1.5";
+                }
+            });
+
+            // Update visible content body
+            document.querySelectorAll('.tab-content').forEach(content => {
+                if (content.id === `tab-${tabId}`) {
+                    content.classList.remove('hidden');
+                    content.classList.add('block');
+                } else {
+                    content.classList.remove('block');
+                    content.classList.add('hidden');
+                }
+            });
+        }
+
+        // Interactive Love slider display listener
+        const slider = document.getElementById('love-slider');
+        const loveMessageDiv = document.getElementById('love-message');
+        
+        function updateSliderMessage() {
+            const val = slider.value;
+            loveMessageDiv.innerHTML = loveMessages[val];
+        }
+        slider.addEventListener('input', () => {
+            playBlip();
+            updateSliderMessage();
+        });
+        updateSliderMessage(); // Initial trigger
+
+        // Coupon Claim Logic
+        function redeemCoupon(title) {
+            playSweetChime();
+            const alertBox = document.getElementById('coupon-alert');
+            const alertText = document.getElementById('coupon-alert-text');
+            alertText.innerText = `You just claimed your ticket for: "${title}". I'll make sure it's delivered with lots of kisses! 😘`;
+            alertBox.classList.remove('hidden');
+        }
+
+        const runawayBtn = document.getElementById('runaway-btn');
+        const container = document.getElementById('proposal-button-area');
+
+        // Handles touch and mouse run away triggers cleanly
+        function runAway(e) {
+            playBlip();
+            const containerRect = container.getBoundingClientRect();
+            const btnRect = runawayBtn.getBoundingClientRect();
+
+            // Calculate sweet random spot inside bounds safely
+            const maxLeft = containerRect.width - btnRect.width;
+            const maxTop = containerRect.height - btnRect.height;
+
+            const randomX = Math.floor(Math.random() * maxLeft);
+            const randomY = Math.floor(Math.random() * (maxTop > 0 ? maxTop : 100));
+
+            runawayBtn.style.position = 'absolute';
+            runawayBtn.style.left = `${randomX}px`;
+            runawayBtn.style.top = `${randomY}px`;
+        }
+
+        // Mouse Hover & Touch Action for playful rejection avoidance
+        runawayBtn.addEventListener('mouseover', runAway);
+        runawayBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // Stop default zooming/clicking behaviors
+            runAway(e);
+        });
+
+        // Yes button acceptance celebration configuration
+        function acceptProposal() {
+            playSweetChime();
+            
+            // Hide initial proposal panel and display beautiful confirmation
+            document.getElementById('proposal-ui').classList.add('hidden');
+            document.getElementById('celebration-ui').classList.remove('hidden');
+
+            // Spawn massive wave of colorful star and heart confetti
+            for (let i = 0; i < 40; i++) {
+                setTimeout(spawnCelebrationParticle, i * 50);
+            }
+        }
+
+        // Fun helper to throw gorgeous hearts randomly
+        function spawnCelebrationParticle() {
+            const conf = document.createElement('div');
+            conf.className = "absolute text-2xl pointer-events-none z-50";
+            conf.style.left = `${Math.random() * 100}vw`;
+            conf.style.top = `${window.scrollY + window.innerHeight}px`;
+            
+            const list = ['💖', '❤️', '💝', '⭐', '✨', '💐', '👩‍❤️‍👨'];
+            conf.innerText = list[Math.floor(Math.random() * list.length)];
+            
+            document.body.appendChild(conf);
+
+            // Animate flying upwards
+            const duration = Math.random() * 2000 + 2000;
+            const moveUp = conf.animate([
+                { transform: 'translateY(0) rotate(0deg) scale(0.5)', opacity: 1 },
+                { transform: `translateY(-${window.innerHeight + 100}px) rotate(${Math.random() * 360}deg) scale(1.5)`, opacity: 0 }
+            ], {
+                duration: duration,
+                easing: 'ease-out'
+            });
+
+            moveUp.onfinish = () => conf.remove();
+        }
+    </script>
+</body>
+</html>
